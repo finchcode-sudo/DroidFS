@@ -313,4 +313,12 @@
     <string name="duplicates_none_selected">No file selected</string>
     <string name="duplicates_delete_confirm">Delete the selected files (%1$d)? This cannot be undone.</string>
     <string name="duplicates_changed">Files changed since the scan, nothing was deleted. Please search again.</string>
+    <string name="folder_picker_move_here">Move here</string>
+    <string name="folder_picker_copy_here">Copy here</string>
+    <string name="folder_picker_later">Paste later</string>
+    <string name="folder_picker_switch_volume">Switch volume</string>
+    <string name="folder_picker_location">Volume: %1$s\nLocation: %2$s</string>
+    <string name="folder_picker_parent">.. (parent folder)</string>
+    <string name="folder_picker_read_failed">Cannot read this folder</string>
+    <string name="paste_unreadable_dir">Cannot read all of %1$s. Nothing was copied or deleted.</string>
 </resources>

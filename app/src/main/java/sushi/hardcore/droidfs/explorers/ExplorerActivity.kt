@@ -27,6 +27,7 @@ import sushi.hardcore.droidfs.util.PathUtils
 import sushi.hardcore.droidfs.widgets.ImportProgressDialog
 import sushi.hardcore.droidfs.widgets.DuplicatesDialog
 import sushi.hardcore.droidfs.widgets.EditTextDialog
+import sushi.hardcore.droidfs.widgets.FolderPickerDialog
 
 class ExplorerActivity : BaseExplorerActivity() {
     companion object {
@@ -274,6 +275,7 @@ class ExplorerActivity : BaseExplorerActivity() {
                 clipSrcVolumeId = volumeId
                 currentItemAction = ItemsActions.MOVE
                 unselectAll()
+                showFolderPicker()
                 true
             }
             R.id.copy -> {
@@ -283,94 +285,11 @@ class ExplorerActivity : BaseExplorerActivity() {
                 clipSrcVolumeId = volumeId
                 currentItemAction = ItemsActions.COPY
                 unselectAll()
+                showFolderPicker()
                 true
             }
             R.id.validate -> {
-                val srcVolumeId = clipSrcVolumeId
-                val srcVolume = app.volumeManager.getVolume(srcVolumeId)
-                if (srcVolume == null) {
-                    // 复制/剪切时所在的卷已经被锁定, 没法再读取源文件
-                    cancelItemAction()
-                    invalidateOptionsMenu()
-                    MaterialAlertDialogBuilder(this)
-                        .setTitle(R.string.error)
-                        .setMessage(R.string.clipboard_volume_closed)
-                        .setPositiveButton(R.string.ok, null)
-                        .show()
-                    return true
-                }
-                val crossVolume = srcVolumeId != volumeId
-                if (currentItemAction == ItemsActions.COPY || (currentItemAction == ItemsActions.MOVE && crossVolume)) {
-                    val isMove = currentItemAction == ItemsActions.MOVE
-                    // 跨卷剪切 = 先复制过去, 成功后再删除源卷里的原文件
-                    val sources = itemsToProcess.toList()
-                    object : LoadingTask<List<OperationFile>>(this, R.string.discovering_files) {
-                        override suspend fun doTask(): List<OperationFile> {
-                            val items = itemsToProcess.toMutableList()
-                            itemsToProcess.filter { it.isDirectory }.forEach { dir ->
-                                srcVolume.recursiveMapFiles(dir.srcPath)?.forEach {
-                                    items.add(OperationFile.fromExplorerElement(it))
-                                }
-                            }
-                            return items
-                        }
-                    }.startTask(lifecycleScope) { items ->
-                        checkPathOverwrite(items, currentDirectoryPath) {
-                            it?.let { checkedItems ->
-                                activityScope.launch {
-                                    onTaskResult(
-                                        fileOperationService.copyElements(volumeId, checkedItems, srcVolumeId),
-                                        R.string.copy_failed,
-                                        if (isMove) R.string.move_success else R.string.copy_success,
-                                        onSuccess = if (isMove) {
-                                            {
-                                                Toast.makeText(this@ExplorerActivity, R.string.move_success, Toast.LENGTH_SHORT).show()
-                                                activityScope.launch {
-                                                    val elements = sources.map { f ->
-                                                        ExplorerElement(f.name, Stat(f.type, 0, 0), f.parentPath)
-                                                    }
-                                                    fileOperationService.removeElements(srcVolumeId, elements)?.let { failed ->
-                                                        MaterialAlertDialogBuilder(this@ExplorerActivity)
-                                                            .setTitle(R.string.error)
-                                                            .setMessage(getString(R.string.remove_failed, failed))
-                                                            .setPositiveButton(R.string.ok, null)
-                                                            .show()
-                                                    }
-                                                }
-                                            }
-                                        } else null,
-                                    )
-                                    refreshCurrentDirectory()
-                                }
-                            }
-                            cancelItemAction()
-                            invalidateOptionsMenu()
-                        }
-                    }
-                } else if (currentItemAction == ItemsActions.MOVE){
-                    itemsToProcess.forEach {
-                        it.dstPath = PathUtils.pathJoin(currentDirectoryPath, it.name)
-                        it.overwriteConfirmed = false // reset the field in case of a previous cancelled move
-                    }
-                    val toMove = ArrayList<OperationFile>(itemsToProcess.size)
-                    val toClean = ArrayList<String>()
-                    prepareFilesForMove(
-                        itemsToProcess,
-                        toMove,
-                        toClean,
-                    ) {
-                        activityScope.launch {
-                            onTaskResult(
-                                fileOperationService.moveElements(volumeId, toMove, toClean),
-                                R.string.move_failed,
-                                R.string.move_success,
-                            )
-                            refreshCurrentDirectory()
-                        }
-                        cancelItemAction()
-                        invalidateOptionsMenu()
-                    }
-                }
+                paste(volumeId, currentDirectoryPath)
                 true
             }
             R.id.delete -> {
@@ -495,6 +414,128 @@ class ExplorerActivity : BaseExplorerActivity() {
                     .show()
             }
             refreshCurrentDirectory()
+        }
+    }
+
+    private fun showFolderPicker() {
+        FolderPickerDialog(
+            this,
+            app.volumeManager,
+            volumeId,
+            currentItemAction == ItemsActions.MOVE,
+            clipSrcVolumeId,
+            itemsToProcess.toList(),
+            onPicked = ::paste,
+            onCancelled = {
+                cancelItemAction()
+                invalidateOptionsMenu()
+            },
+        ).show()
+    }
+
+    /** 把剪贴板里的项目粘贴到指定卷的指定目录。同一卷内的移动要求目标就是当前打开的卷。 */
+    private fun paste(dstVolumeId: Int, dstDirectoryPath: String) {
+        val srcVolumeId = clipSrcVolumeId
+        val srcVolume = app.volumeManager.getVolume(srcVolumeId)
+        val dstVolume = app.volumeManager.getVolume(dstVolumeId)
+        if (srcVolume == null || dstVolume == null) {
+            // 复制/剪切时所在的卷 (或目标卷) 已经被锁定
+            cancelItemAction()
+            invalidateOptionsMenu()
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.error)
+                .setMessage(R.string.clipboard_volume_closed)
+                .setPositiveButton(R.string.ok, null)
+                .show()
+            return
+        }
+        val crossVolume = srcVolumeId != dstVolumeId
+        if (currentItemAction == ItemsActions.COPY || (currentItemAction == ItemsActions.MOVE && crossVolume)) {
+            val isMove = currentItemAction == ItemsActions.MOVE
+            // 跨卷剪切 = 先复制过去, 成功后再删除源卷里的原文件
+            val sources = itemsToProcess.toList()
+            object : LoadingTask<Pair<List<OperationFile>, String?>>(this, R.string.discovering_files) {
+                override suspend fun doTask(): Pair<List<OperationFile>, String?> {
+                    // 上一次粘贴被取消时留下的目标路径不能沿用, 目标文件夹可能已经换了
+                    sources.forEach {
+                        it.dstPath = null
+                        it.overwriteConfirmed = false
+                    }
+                    val items = sources.toMutableList()
+                    for (dir in sources.filter { it.isDirectory }) {
+                        // 有任何一层目录读不出来就整个放弃, 否则漏掉的文件会在剪切时被删除
+                        val children = srcVolume.recursiveMapFiles(dir.srcPath)
+                            ?: return Pair(items, dir.srcPath)
+                        children.forEach { items.add(OperationFile.fromExplorerElement(it)) }
+                    }
+                    return Pair(items, null)
+                }
+            }.startTask(lifecycleScope) { (items, unreadableDir) ->
+                if (unreadableDir != null) {
+                    cancelItemAction()
+                    invalidateOptionsMenu()
+                    MaterialAlertDialogBuilder(this)
+                        .setTitle(R.string.error)
+                        .setMessage(getString(R.string.paste_unreadable_dir, unreadableDir))
+                        .setPositiveButton(R.string.ok, null)
+                        .show()
+                    return@startTask
+                }
+                checkPathOverwrite(items, dstDirectoryPath, dstVolume) {
+                    it?.let { checkedItems ->
+                        activityScope.launch {
+                            onTaskResult(
+                                fileOperationService.copyElements(dstVolumeId, checkedItems, srcVolumeId),
+                                R.string.copy_failed,
+                                if (isMove) R.string.move_success else R.string.copy_success,
+                                onSuccess = if (isMove) {
+                                    {
+                                        Toast.makeText(this@ExplorerActivity, R.string.move_success, Toast.LENGTH_SHORT).show()
+                                        activityScope.launch {
+                                            val elements = sources.map { f ->
+                                                ExplorerElement(f.name, Stat(f.type, 0, 0), f.parentPath)
+                                            }
+                                            fileOperationService.removeElements(srcVolumeId, elements)?.let { failed ->
+                                                MaterialAlertDialogBuilder(this@ExplorerActivity)
+                                                    .setTitle(R.string.error)
+                                                    .setMessage(getString(R.string.remove_failed, failed))
+                                                    .setPositiveButton(R.string.ok, null)
+                                                    .show()
+                                            }
+                                        }
+                                    }
+                                } else null,
+                            )
+                            refreshCurrentDirectory()
+                        }
+                    }
+                    cancelItemAction()
+                    invalidateOptionsMenu()
+                }
+            }
+        } else if (currentItemAction == ItemsActions.MOVE){
+            itemsToProcess.forEach {
+                it.dstPath = PathUtils.pathJoin(dstDirectoryPath, it.name)
+                it.overwriteConfirmed = false // reset the field in case of a previous cancelled move
+            }
+            val toMove = ArrayList<OperationFile>(itemsToProcess.size)
+            val toClean = ArrayList<String>()
+            prepareFilesForMove(
+                itemsToProcess,
+                toMove,
+                toClean,
+            ) {
+                activityScope.launch {
+                    onTaskResult(
+                        fileOperationService.moveElements(dstVolumeId, toMove, toClean),
+                        R.string.move_failed,
+                        R.string.move_success,
+                    )
+                    refreshCurrentDirectory()
+                }
+                cancelItemAction()
+                invalidateOptionsMenu()
+            }
         }
     }
 

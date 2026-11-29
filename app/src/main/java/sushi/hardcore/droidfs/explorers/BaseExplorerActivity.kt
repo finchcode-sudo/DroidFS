@@ -565,7 +565,12 @@ open class BaseExplorerActivity : BaseActivity(), ExplorerElementAdapter.Listene
             .show()
     }
 
-    protected fun checkPathOverwrite(items: List<OperationFile>, dstDirectoryPath: String, callback: (List<OperationFile>?) -> Unit) {
+    protected fun checkPathOverwrite(
+        items: List<OperationFile>,
+        dstDirectoryPath: String,
+        dstVolume: EncryptedVolume = encryptedVolume,
+        callback: (List<OperationFile>?) -> Unit,
+    ) {
         val srcDirectoryPath = items[0].parentPath
         val dstPaths = HashSet<String>()
         for (i in items.indices) {
@@ -573,7 +578,7 @@ open class BaseExplorerActivity : BaseActivity(), ExplorerElementAdapter.Listene
                 items[i].dstPath = PathUtils.pathJoin(dstDirectoryPath, PathUtils.getRelativePath(srcDirectoryPath, items[i].srcPath))
             }
             val collision = items[i].dstPath in dstPaths
-            if (items[i].overwriteConfirmed || !(collision || encryptedVolume.pathExists(items[i].dstPath!!))) {
+            if (items[i].overwriteConfirmed || !(collision || dstVolume.pathExists(items[i].dstPath!!))) {
                 dstPaths.add(items[i].dstPath!!)
             } else {
                 MaterialAlertDialogBuilder(this)
@@ -592,7 +597,7 @@ open class BaseExplorerActivity : BaseActivity(), ExplorerElementAdapter.Listene
                     ))
                     .setPositiveButton(R.string.yes) {_, _ ->
                         items[i].overwriteConfirmed = true
-                        checkPathOverwrite(items, dstDirectoryPath, callback)
+                        checkPathOverwrite(items, dstDirectoryPath, dstVolume, callback)
                     }
                     .setNegativeButton(R.string.no) { _, _ ->
                         EditTextDialog(this, R.string.enter_new_name)
@@ -606,7 +611,7 @@ open class BaseExplorerActivity : BaseActivity(), ExplorerElementAdapter.Listene
                                         }
                                     }
                                 }
-                                checkPathOverwrite(items, dstDirectoryPath, callback)
+                                checkPathOverwrite(items, dstDirectoryPath, dstVolume, callback)
                             }
                             .setOnCancelListener {
                                 callback(null)

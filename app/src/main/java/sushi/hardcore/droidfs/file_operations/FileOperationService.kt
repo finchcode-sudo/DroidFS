@@ -422,6 +422,11 @@ class FileOperationService : Service() {
                 }
                 encryptedVolume.truncate(dstPath, offset)
                 encryptedVolume.closeFile(dstFileHandle)
+                // 读取出错时 read 也只是返回 <=0, 所以要核对源文件和目标文件的大小
+                val srcSize = srcEncryptedVolume.getAttr(srcPath)?.size
+                if (srcSize != offset || encryptedVolume.getAttr(dstPath)?.size != offset) {
+                    success = false
+                }
             } else {
                 success = false
             }
