@@ -1,10 +1,12 @@
 package sushi.hardcore.droidfs.widgets
 
 import android.app.Activity
+import android.content.res.ColorStateList
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.widget.ArrayAdapter
-import android.widget.HorizontalScrollView
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.Toast
@@ -127,18 +129,24 @@ class FolderPickerDialog(
             ).apply { marginStart = padding / 2 }
             setOnClickListener { createFolder() }
         }
-        val sortButton = MaterialButton(context).apply {
-            setText(R.string.folder_picker_sort)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply { marginStart = padding / 2 }
+        val sortButton = ImageButton(context).apply {
+            // 和主界面工具栏用同一个排序图标
+            setImageResource(R.drawable.icon_sort)
+            val tint = TypedValue()
+            if (context.theme.resolveAttribute(R.attr.menuIconColor, tint, true)) {
+                imageTintList = ColorStateList.valueOf(tint.data)
+            }
+            contentDescription = context.getString(R.string.sort_by)
+            val outValue = TypedValue()
+            context.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, outValue, true)
+            setBackgroundResource(outValue.resourceId)
+            layoutParams = LinearLayout.LayoutParams(padding * 2, padding * 2).apply { marginStart = padding / 2 }
             setOnClickListener { showSortDialog { open(volumeId, path) } }
         }
         listView = object : ListView(context) {
             override fun onMeasure(w: Int, h: Int) {
                 // 固定高度, 切换目录时窗口不跳动, 也给底部按钮留出空间
-                var height = resources.displayMetrics.heightPixels / 3
+                var height = resources.displayMetrics.heightPixels * 3 / 5
                 if (View.MeasureSpec.getMode(h) != View.MeasureSpec.UNSPECIFIED) {
                     height = minOf(height, View.MeasureSpec.getSize(h))
                 }
@@ -156,11 +164,12 @@ class FolderPickerDialog(
         val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             addView(locationText)
-            addView(HorizontalScrollView(context).apply { addView(LinearLayout(context).apply {
+            addView(LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL
                 addView(switchButton)
                 addView(newFolderButton)
                 addView(sortButton)
-            }) })
+            })
             addView(listView)
         }
         dialog = MaterialAlertDialogBuilder(context)
