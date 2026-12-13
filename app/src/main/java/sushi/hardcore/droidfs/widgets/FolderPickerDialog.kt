@@ -1,6 +1,6 @@
 package sushi.hardcore.droidfs.widgets
 
-import android.content.Context
+import android.app.Activity
 import android.view.Gravity
 import android.view.View
 import android.widget.ArrayAdapter
@@ -16,15 +16,19 @@ import sushi.hardcore.droidfs.VolumeManager
 import sushi.hardcore.droidfs.explorers.ExplorerElement
 import sushi.hardcore.droidfs.file_operations.OperationFile
 import sushi.hardcore.droidfs.util.PathUtils
+import sushi.hardcore.droidfs.widgets.EditTextDialog
 
 /** 复制/剪切时选择目标文件夹, 只列出文件夹, 可以切换到其他已解锁的卷。 */
 class FolderPickerDialog(
-    private val context: Context,
+    private val context: Activity,
     private val volumeManager: VolumeManager,
     private val currentVolumeId: Int,
     private val isMove: Boolean,
     private val srcVolumeId: Int,
     private val sources: List<OperationFile>,
+    /** 主界面当前的排序方式 (每次打开目录时读取, 所以和主界面保持同步) */
+    private val sortOrder: () -> String,
+    private val foldersFirst: Boolean,
     private val onPicked: (volumeId: Int, directoryPath: String) -> Unit,
     private val onCancelled: () -> Unit,
 ) {
@@ -56,7 +60,8 @@ class FolderPickerDialog(
         path = newPath
         folders = elements
             .filter { it.isDirectory && it.name != "." && it.name != ".." && !isInsideSources(it.fullPath) }
-            .sortedWith { a, b -> a.collationKey.compareTo(b.collationKey) }
+            .toMutableList()
+            .also { ExplorerElement.sortBy(sortOrder(), foldersFirst, it) }
         val names = ArrayList<String>()
         if (path != "/") {
             names.add(context.getString(R.string.folder_picker_parent))
@@ -67,6 +72,23 @@ class FolderPickerDialog(
         // 原来的位置不能作为目标, 否则文件会覆盖它自己
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled =
             volumeId != srcVolumeId || sources.none { it.parentPath.ifEmpty { "/" } == path }
+    }
+
+    private fun createFolder() {
+        EditTextDialog(context, R.string.enter_folder_name)
+            .onSubmit { name ->
+                if (name.isEmpty()) {
+                    Toast.makeText(context, R.string.error_filename_empty, Toast.LENGTH_SHORT).show()
+                } else {
+                    val newPath = PathUtils.pathJoin(path, name)
+                    if (volumeManager.getVolume(volumeId)?.mkdir(newPath) == true) {
+                        open(volumeId, newPath)
+                    } else {
+                        Toast.makeText(context, R.string.error_mkdir, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+            .show()
     }
 
     private fun chooseVolume() {
@@ -94,10 +116,18 @@ class FolderPickerDialog(
             isEnabled = volumeManager.getVolumeCount() > 1
             setOnClickListener { chooseVolume() }
         }
+        val newFolderButton = MaterialButton(context).apply {
+            setText(R.string.folder_picker_new_folder)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { marginStart = padding / 2 }
+            setOnClickListener { createFolder() }
+        }
         listView = object : ListView(context) {
             override fun onMeasure(w: Int, h: Int) {
                 // 固定高度, 切换目录时窗口不跳动, 也给底部按钮留出空间
-                var height = resources.displayMetrics.heightPixels * 2 / 5
+                var height = resources.displayMetrics.heightPixels / 3
                 if (View.MeasureSpec.getMode(h) != View.MeasureSpec.UNSPECIFIED) {
                     height = minOf(height, View.MeasureSpec.getSize(h))
                 }
@@ -115,7 +145,10 @@ class FolderPickerDialog(
         val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             addView(locationText)
-            addView(switchButton)
+            addView(LinearLayout(context).apply {
+                addView(switchButton)
+                addView(newFolderButton)
+            })
             addView(listView)
         }
         dialog = MaterialAlertDialogBuilder(context)

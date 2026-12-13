@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import sushi.hardcore.droidfs.CameraActivity
+import sushi.hardcore.droidfs.Constants
 import sushi.hardcore.droidfs.LoadingTask
 import sushi.hardcore.droidfs.MainActivity
 import sushi.hardcore.droidfs.R
@@ -425,6 +426,8 @@ class ExplorerActivity : BaseExplorerActivity() {
             currentItemAction == ItemsActions.MOVE,
             clipSrcVolumeId,
             itemsToProcess.toList(),
+            { sharedPrefs.getString(Constants.SORT_ORDER_KEY, "name") ?: "name" },
+            sharedPrefs.getBoolean("folders_first", true),
             onPicked = ::paste,
             onCancelled = {
                 cancelItemAction()

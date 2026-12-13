@@ -321,4 +321,5 @@
     <string name="folder_picker_parent">.. (上一级)</string>
     <string name="folder_picker_read_failed">无法读取这个文件夹</string>
     <string name="paste_unreadable_dir">无法完整读取 %1$s，没有复制或删除任何文件。</string>
+    <string name="folder_picker_new_folder">新建文件夹</string>
 </resources>
