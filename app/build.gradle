@@ -78,12 +78,22 @@ android {
         resValues true
     }
 
+    // 固定的内置签名: 每次构建签名一致, 新版可以直接覆盖安装
+    signingConfigs {
+        release {
+            storeFile file('droidfs.jks')
+            storePassword 'droidfs123456'
+            keyAlias 'droidfs'
+            keyPassword 'droidfs123456'
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled true
             shrinkResources true
             proguardFiles 'proguard-rules.pro'
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.release
         }
 
         debug {
