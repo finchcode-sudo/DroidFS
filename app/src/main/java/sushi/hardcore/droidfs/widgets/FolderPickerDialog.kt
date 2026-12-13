@@ -146,7 +146,7 @@ class FolderPickerDialog(
         listView = object : ListView(context) {
             override fun onMeasure(w: Int, h: Int) {
                 // 固定高度, 切换目录时窗口不跳动, 也给底部按钮留出空间
-                var height = resources.displayMetrics.heightPixels * 3 / 5
+                var height = resources.displayMetrics.heightPixels / 2
                 if (View.MeasureSpec.getMode(h) != View.MeasureSpec.UNSPECIFIED) {
                     height = minOf(height, View.MeasureSpec.getSize(h))
                 }
