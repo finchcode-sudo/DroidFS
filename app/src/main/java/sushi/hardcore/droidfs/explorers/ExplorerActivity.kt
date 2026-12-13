@@ -428,6 +428,7 @@ class ExplorerActivity : BaseExplorerActivity() {
             itemsToProcess.toList(),
             { sharedPrefs.getString(Constants.SORT_ORDER_KEY, "name") ?: "name" },
             sharedPrefs.getBoolean("folders_first", true),
+            ::showSortDialog,
             onPicked = ::paste,
             onCancelled = {
                 cancelItemAction()

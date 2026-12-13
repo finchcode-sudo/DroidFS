@@ -939,6 +939,24 @@ open class BaseExplorerActivity : BaseActivity(), ExplorerElementAdapter.Listene
         return super.onCreateOptionsMenu(menu)
     }
 
+    /** 排序方式对话框。选择后立即应用并保存, 然后调用 [onChanged]。 */
+    protected fun showSortDialog(onChanged: (() -> Unit)? = null) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.sort_order)
+            .setSingleChoiceItems(sortOrderEntries, currentSortOrderIndex) { dialog, which ->
+                currentSortOrderIndex = which
+                // displayExplorerElements must not be called if directoryLoadingTask is active
+                if (directoryLoadingTask?.isActive != true) {
+                    displayExplorerElements()
+                }
+                sharedPrefs.edit().putString(Constants.SORT_ORDER_KEY, sortOrderValues[currentSortOrderIndex]).apply()
+                dialog.dismiss()
+                onChanged?.invoke()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
             android.R.id.home -> {
@@ -946,21 +964,7 @@ open class BaseExplorerActivity : BaseActivity(), ExplorerElementAdapter.Listene
                 true
             }
             R.id.sort -> {
-                MaterialAlertDialogBuilder(this)
-                        .setTitle(R.string.sort_order)
-                        .setSingleChoiceItems(sortOrderEntries, currentSortOrderIndex) { dialog, which ->
-                            currentSortOrderIndex = which
-                            // displayExplorerElements must not be called if directoryLoadingTask is active
-                            if (directoryLoadingTask?.isActive != true) {
-                                displayExplorerElements()
-                            }
-                            val sharedPrefsEditor = sharedPrefs.edit()
-                            sharedPrefsEditor.putString(Constants.SORT_ORDER_KEY, sortOrderValues[currentSortOrderIndex])
-                            sharedPrefsEditor.apply()
-                            dialog.dismiss()
-                        }
-                        .setNegativeButton(R.string.cancel, null)
-                        .show()
+                showSortDialog()
                 true
             }
             R.id.rename -> {

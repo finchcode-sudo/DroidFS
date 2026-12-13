@@ -4,6 +4,7 @@ import android.app.Activity
 import android.view.Gravity
 import android.view.View
 import android.widget.ArrayAdapter
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.Toast
@@ -29,6 +30,8 @@ class FolderPickerDialog(
     /** 主界面当前的排序方式 (每次打开目录时读取, 所以和主界面保持同步) */
     private val sortOrder: () -> String,
     private val foldersFirst: Boolean,
+    /** 打开主界面的排序对话框, 选择完成后调用传入的回调 */
+    private val showSortDialog: (onChanged: () -> Unit) -> Unit,
     private val onPicked: (volumeId: Int, directoryPath: String) -> Unit,
     private val onCancelled: () -> Unit,
 ) {
@@ -124,6 +127,14 @@ class FolderPickerDialog(
             ).apply { marginStart = padding / 2 }
             setOnClickListener { createFolder() }
         }
+        val sortButton = MaterialButton(context).apply {
+            setText(R.string.folder_picker_sort)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { marginStart = padding / 2 }
+            setOnClickListener { showSortDialog { open(volumeId, path) } }
+        }
         listView = object : ListView(context) {
             override fun onMeasure(w: Int, h: Int) {
                 // 固定高度, 切换目录时窗口不跳动, 也给底部按钮留出空间
@@ -145,10 +156,11 @@ class FolderPickerDialog(
         val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             addView(locationText)
-            addView(LinearLayout(context).apply {
+            addView(HorizontalScrollView(context).apply { addView(LinearLayout(context).apply {
                 addView(switchButton)
                 addView(newFolderButton)
-            })
+                addView(sortButton)
+            }) })
             addView(listView)
         }
         dialog = MaterialAlertDialogBuilder(context)

@@ -322,4 +322,5 @@
     <string name="folder_picker_read_failed">Cannot read this folder</string>
     <string name="paste_unreadable_dir">Cannot read all of %1$s. Nothing was copied or deleted.</string>
     <string name="folder_picker_new_folder">New folder</string>
+    <string name="folder_picker_sort">Sort</string>
 </resources>
