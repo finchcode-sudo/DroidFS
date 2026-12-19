@@ -3,7 +3,16 @@ name: Build Release APK
 on:
   push:
     branches: [ "**" ]
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      publish_deps:
+        description: '构建成功后, 把 Gradle 依赖打包上传到 Release (tag: deps)'
+        type: boolean
+        default: false
+
+# 上传依赖包到 Release 需要写权限
+permissions:
+  contents: write
 
 # 连续推送时, 自动取消同一分支上还在跑的旧构建, 只保留最新一次
 concurrency:
@@ -25,6 +34,24 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
           cache: gradle
+
+      # 优先使用 Release (tag: deps) 里的依赖包, 避免 Maven Central 返回 429
+      # 没有这个 Release 时自动跳过, 仍然走联网下载
+      - name: Restore Gradle deps from Release
+        id: deps
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release download deps -R "$GITHUB_REPOSITORY" -p gradle-deps.tar.zst -D /tmp --clobber 2>/dev/null; then
+            mkdir -p ~/.gradle
+            tar --zstd -xf /tmp/gradle-deps.tar.zst -C ~/.gradle
+            rm -f /tmp/gradle-deps.tar.zst
+            echo "restored=1" >> "$GITHUB_OUTPUT"
+            echo "Gradle deps restored from Release"
+          else
+            echo "restored=0" >> "$GITHUB_OUTPUT"
+            echo "No deps Release found, will download online"
+          fi
 
       - name: Set up Go
         uses: actions/setup-go@v5
@@ -168,13 +195,37 @@ jobs:
           CMAKE_CXX_COMPILER_LAUNCHER: ccache
         run: |
           chmod +x ./gradlew
-          ./gradlew assembleRelease -Pabi=arm64-v8a --stacktrace
+          OFFLINE=""
+          if [ "${{ steps.deps.outputs.restored }}" = "1" ]; then OFFLINE="--offline"; fi
+          # 先离线构建; 失败 (比如新增了依赖) 就等一会儿再联网重试
+          ./gradlew assembleRelease -Pabi=arm64-v8a --stacktrace $OFFLINE || {
+            echo "First attempt failed, retrying online in 30s"
+            sleep 30
+            ./gradlew assembleRelease -Pabi=arm64-v8a --stacktrace
+          }
 
       - name: Verify native libs in APK
         run: |
           for f in app/build/outputs/apk/release/*.apk; do
             echo "== $f"; unzip -l "$f" | grep "lib/"
           done
+
+      # 手动运行并勾选 publish_deps 时, 把本次用到的依赖打包上传到 Release (tag: deps)
+      - name: Publish Gradle deps to Release
+        if: success() && github.event_name == 'workflow_dispatch' && inputs.publish_deps
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ./gradlew --stop || true
+          cd ~/.gradle
+          find caches/modules-2 -name '*.lock' -delete
+          tar --zstd -cf /tmp/gradle-deps.tar.zst caches/modules-2 wrapper/dists
+          ls -lh /tmp/gradle-deps.tar.zst
+          gh release view deps -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create deps -R "$GITHUB_REPOSITORY" --prerelease \
+              --title "Gradle deps cache" \
+              --notes "Gradle 依赖缓存, 由 CI 自动生成, 构建时自动下载使用。"
+          gh release upload deps /tmp/gradle-deps.tar.zst -R "$GITHUB_REPOSITORY" --clobber
 
       - name: Upload APK
         if: success()
