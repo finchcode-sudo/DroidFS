@@ -15,9 +15,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import sushi.hardcore.droidfs.R
 import java.io.File
 import java.text.DecimalFormat
-import kotlin.math.log10
 import kotlin.math.max
-import kotlin.math.pow
 
 object PathUtils {
     const val SEPARATOR = '/'
@@ -104,14 +102,18 @@ object PathUtils {
         return result
     }
 
-    private val units = arrayOf("B", "kB", "MB", "GB", "TB", "PB", "EB", "ZB", "YB")
+    private val units = arrayOf("B", "KB", "MB", "GB", "TB", "PB", "EB")
     fun formatSize(size: Long): String {
         if (size <= 0) {
             return "0 B"
         }
-        val digitGroups = (log10(size.toDouble()) / log10(1000.0)).toInt()
-        return DecimalFormat("#,##0.#").format(size / 1000.0.pow(digitGroups.toDouble())
-        ) + " " + units[digitGroups]
+        var value = size.toDouble()
+        var i = 0
+        while (value >= 1024 && i < units.size - 1) {
+            value /= 1024
+            i++
+        }
+        return DecimalFormat("#,##0.##").format(value) + " " + units[i]
     }
 
     fun getPackageDataFolder(context: Context): String {
