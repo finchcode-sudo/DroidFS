@@ -191,6 +191,8 @@ abstract class EncryptedVolume: Observable<EncryptedVolume.Observer>() {
             }
             reader.isDaemon = true
             reader.start()
+            // 只有完整导入成功才保留目标文件; 取消/出错时删掉写了一半的文件
+            var completed = false
             try {
                 while (true) {
                     val (buf, length) = full.take()
@@ -209,10 +211,14 @@ abstract class EncryptedVolume: Observable<EncryptedVolume.Observer>() {
                         break
                     }
                 }
+                completed = success
             } finally {
                 reader.interrupt()
                 truncate(dst_path, offset)
                 closeFile(dstfileHandle)
+                if (!completed) {
+                    deleteFile(dst_path)
+                }
                 inputStream.close()
             }
             return success

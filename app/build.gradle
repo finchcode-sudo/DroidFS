@@ -41,8 +41,8 @@ android {
         applicationId "sushi.hardcore.operit.droidfs"
         minSdkVersion 26 // mpv 要求的最低版本, 原来是 21
         targetSdkVersion 36
-        versionCode 42
-        versionName "2.5.2"
+        versionCode 43
+        versionName "2.6.2"
 
         resourceConfigurations += ['en', 'zh-rCN']
 
