@@ -12,6 +12,8 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
 import java.io.OutputStream
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.atomic.AtomicBoolean
 
 abstract class EncryptedVolume: Observable<EncryptedVolume.Observer>() {
 
@@ -37,6 +39,7 @@ abstract class EncryptedVolume: Observable<EncryptedVolume.Observer>() {
 
     companion object {
         private const val IMPORT_BUFF_SIZE = 128 * 1024
+        private const val IMPORT_PIPELINE_DEPTH = 8
         const val GOCRYPTFS_VOLUME_TYPE: Byte = 0
         const val CRYFS_VOLUME_TYPE: Byte = 1
 
@@ -162,14 +165,43 @@ abstract class EncryptedVolume: Observable<EncryptedVolume.Observer>() {
         if (dstfileHandle != -1L) {
             var success = true
             var offset: Long = 0
+            // 读取线程和加密写入并行: 读源文件的同时上一块在加密, 不再串行等待
+            // 128KB 缓冲区(gocryptfs 单次写入上限就是 128KB), 轮流使用 IMPORT_PIPELINE_DEPTH 块
+            val free = ArrayBlockingQueue<ByteArray>(IMPORT_PIPELINE_DEPTH)
+            val full = ArrayBlockingQueue<Pair<ByteArray, Int>>(IMPORT_PIPELINE_DEPTH + 1)
+            repeat(IMPORT_PIPELINE_DEPTH) { free.put(ByteArray(IMPORT_BUFF_SIZE)) }
+            val readFailed = AtomicBoolean(false)
+            val reader = Thread {
+                try {
+                    while (true) {
+                        val buf = free.take()
+                        val n = inputStream.read(buf)
+                        full.put(Pair(buf, n))
+                        if (n <= 0) break
+                    }
+                } catch (e: InterruptedException) {
+                    // 导入已结束或被取消
+                } catch (e: Exception) {
+                    readFailed.set(true)
+                    try {
+                        full.put(Pair(ByteArray(0), -1))
+                    } catch (e: InterruptedException) {
+                    }
+                }
+            }
+            reader.isDaemon = true
+            reader.start()
             try {
-                // 导入用 128KB 缓冲区(gocryptfs 单次写入上限就是 128KB), 比默认 16KB 少 8 倍的 JNI/加密调用次数
-                val ioBuffer = ByteArray(IMPORT_BUFF_SIZE)
-                var length: Long
-                while (inputStream.read(ioBuffer).also { length = it.toLong() } > 0) {
-                    val written = write(dstfileHandle, offset, ioBuffer, 0, length).toLong()
-                    if (written == length) {
+                while (true) {
+                    val (buf, length) = full.take()
+                    if (length <= 0) {
+                        if (readFailed.get()) success = false
+                        break
+                    }
+                    val written = write(dstfileHandle, offset, buf, 0, length.toLong()).toLong()
+                    if (written == length.toLong()) {
                         offset += written
+                        free.offer(buf)
                         // 回调可以抛出 CancellationException 来中断导入
                         onProgress?.invoke(offset)
                     } else {
@@ -178,6 +210,7 @@ abstract class EncryptedVolume: Observable<EncryptedVolume.Observer>() {
                     }
                 }
             } finally {
+                reader.interrupt()
                 truncate(dst_path, offset)
                 closeFile(dstfileHandle)
                 inputStream.close()
