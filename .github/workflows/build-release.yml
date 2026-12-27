@@ -158,27 +158,13 @@ jobs:
 
       - name: Build mpv native libs (arm64)
         run: |
-          cd mpv-native/buildscripts
-          chmod +x *.sh include/*.sh scripts/*.sh
-          export WGET="wget --progress=dot:giga"
-          mkdir -p sdk
-          ln -sfn "$ANDROID_HOME" sdk/android-sdk-linux
-          IN_CI=1 ./include/download-sdk.sh
-          if [ ! -f prefix/arm64/lib/libmpv.so ]; then
-            IN_CI=1 ./include/download-deps.sh
-            mkdir -p deps/mpv
-            $WGET https://github.com/mpv-player/mpv/archive/master.tar.gz -O master.tgz
-            tar -xzf master.tgz -C deps/mpv --strip-components=1
-            rm master.tgz
-            ./buildall.sh --only-deps mpv --arch arm64
-          fi
-          mkdir -p deps/mpv
-          if [ -z "$(ls -A deps/mpv 2>/dev/null)" ]; then
-            $WGET https://github.com/mpv-player/mpv/archive/master.tar.gz -O master.tgz
-            tar -xzf master.tgz -C deps/mpv --strip-components=1
-            rm master.tgz
-          fi
-          ./buildall.sh -n mpv --arch arm64
+          chmod +x .github/scripts/build-mpv.sh
+          for i in 1 2 3; do
+            if .github/scripts/build-mpv.sh; then exit 0; fi
+            echo "mpv build attempt $i failed, retrying in 30s"
+            sleep 30
+          done
+          exit 1
 
       - name: Build libplayer.so (mpv JNI)
         run: |
@@ -210,9 +196,9 @@ jobs:
             echo "== $f"; unzip -l "$f" | grep "lib/"
           done
 
-      # 手动运行并勾选 publish_deps 时, 把本次用到的依赖打包上传到 Release (tag: deps)
+      # Release 里还没有依赖包时自动上传一份 (之后的构建就不再联网下载); 手动运行并勾选 publish_deps 可强制更新
       - name: Publish Gradle deps to Release
-        if: success() && github.event_name == 'workflow_dispatch' && inputs.publish_deps
+        if: success() && (steps.deps.outputs.restored != '1' || (github.event_name == 'workflow_dispatch' && inputs.publish_deps))
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
