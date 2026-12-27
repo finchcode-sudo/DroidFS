@@ -14,10 +14,12 @@ import androidx.core.view.isGone
 import androidx.exifinterface.media.ExifInterface
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.lifecycleScope
+import coil3.Image
 import coil3.ImageLoader
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import coil3.request.target
+import coil3.target.ImageViewTarget
 import coil3.size.Precision
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
@@ -189,13 +191,43 @@ class ImageViewer: FileViewerActivity() {
             imageViewModel.rotationAngle = 0
         }
         displayImage()
+        prefetchNeighbors()
+    }
+
+    // 默认的 target 在请求开始时会把旧图清成黑屏, 切图时就会"闪一下"; 这里没有占位图时保留旧图, 新图加载完再淡入替换
+    private val imageTarget by lazy {
+        object : ImageViewTarget(binding.imageViewer) {
+            override fun onStart(placeholder: Image?) {
+                if (placeholder != null) super.onStart(placeholder)
+            }
+        }
     }
 
     private fun imageRequestBuilder() = ImageRequest.Builder(this).data(fileViewerViewModel.filePath)
-        .target(binding.imageViewer)
+        .target(imageTarget)
         .size(maxDimension, maxDimension)
         .precision(Precision.INEXACT)
-        .crossfade(150) // 切到没看过的图需要重新解密解码, 没有过渡效果时这个等待看着像"闪一下", 加个淡入淡出缓解
+        .crossfade(150)
+
+    // 后台把上一张和下一张解码进内存缓存, 切过去时直接命中
+    private fun prefetchNeighbors() {
+        lifecycleScope.launch {
+            createPlaylist()
+            val vm = fileViewerViewModel
+            val size = vm.playlist.size
+            if (size < 2 || vm.currentPlaylistIndex !in 0 until size) return@launch
+            for (d in intArrayOf(1, -1)) {
+                val path = vm.playlist[(vm.currentPlaylistIndex + d).mod(size)].fullPath
+                if (path == vm.filePath) continue
+                imageLoader.enqueue(
+                    ImageRequest.Builder(this@ImageViewer).data(path)
+                        .size(maxDimension, maxDimension)
+                        .precision(Precision.INEXACT)
+                        .build()
+                )
+            }
+        }
+    }
 
     override fun onUserInteraction() {
         super.onUserInteraction()
