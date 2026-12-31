@@ -45,7 +45,7 @@
     <string name="read_file_failed">打开文件失败</string>
     <string name="volume">卷: %s</string>
     <string name="yes">确认</string>
-    <string name="no">取消</string>
+    <string name="no">否</string>
     <string name="ask_for_wipe">确认擦除原始文件?</string>
     <string name="wipe_failed">擦除失败: %s</string>
     <string name="wipe_successful">擦除成功!</string>
