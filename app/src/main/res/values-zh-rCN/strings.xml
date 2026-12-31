@@ -299,8 +299,6 @@
     <string name="run_in_background">后台运行</string>
     <string name="auto_lock">自动锁定</string>
     <string name="clipboard_volume_closed">复制或剪切文件时所在的卷已经锁定。</string>
-    <string name="move_up">上移</string>
-    <string name="move_down">下移</string>
     <string name="pin_folder">置顶</string>
     <string name="unpin_folder">取消置顶</string>
     <string name="dissolve_folder">解散文件夹</string>

@@ -11,7 +11,9 @@ import androidx.activity.addCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
 import sushi.hardcore.droidfs.Constants.DEFAULT_VOLUME_KEY
@@ -92,6 +94,29 @@ class MainActivity : BaseActivity(), VolumeAdapter.Listener {
         )
         binding.recyclerViewVolumes.adapter = volumeAdapter
         binding.recyclerViewVolumes.layoutManager = LinearLayoutManager(this)
+        // 长按后直接拖动调整卷的位置
+        ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0) {
+            override fun onMove(
+                recyclerView: RecyclerView,
+                viewHolder: RecyclerView.ViewHolder,
+                target: RecyclerView.ViewHolder,
+            ): Boolean {
+                volumeAdapter.moveItem(viewHolder.bindingAdapterPosition, target.bindingAdapterPosition)
+                return true
+            }
+
+            override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {}
+
+            override fun isLongPressDragEnabled() = !explorerRouter.pickMode && !explorerRouter.dropMode
+
+            override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
+                super.clearView(recyclerView, viewHolder)
+                recyclerView.post {
+                    volumeAdapter.rebindAll()
+                    invalidateOptionsMenu()
+                }
+            }
+        }).attachToRecyclerView(binding.recyclerViewVolumes)
         if (volumeAdapter.volumes.isEmpty()) {
             binding.textNoVolumes.visibility = View.VISIBLE
         }
@@ -269,16 +294,6 @@ class MainActivity : BaseActivity(), VolumeAdapter.Listener {
                 }
                 true
             }
-            R.id.move_up -> {
-                volumeAdapter.moveItem(volumeAdapter.selectedItems.first(), -1)
-                invalidateOptionsMenu()
-                true
-            }
-            R.id.move_down -> {
-                volumeAdapter.moveItem(volumeAdapter.selectedItems.first(), 1)
-                invalidateOptionsMenu()
-                true
-            }
             R.id.select_all -> {
                 volumeAdapter.selectAll()
                 invalidateOptionsMenu()
@@ -396,8 +411,6 @@ class MainActivity : BaseActivity(), VolumeAdapter.Listener {
             }
         }
         menu.findItem(R.id.rename).isVisible = onlyOneAndWriteable && !volumeManager.isOpen(volumeAdapter.volumes[volumeAdapter.selectedItems.first()])
-        menu.findItem(R.id.move_up).isVisible = onlyOneSelected && volumeAdapter.selectedItems.first() > 0
-        menu.findItem(R.id.move_down).isVisible = onlyOneSelected && volumeAdapter.selectedItems.first() < volumeAdapter.volumes.size - 1
         supportActionBar?.setDisplayHomeAsUpEnabled(isSelecting || explorerRouter.pickMode || explorerRouter.dropMode)
         return true
     }

@@ -71,19 +71,28 @@ class VolumeAdapter(
         volumes = all.sortedBy { index[it.uuid] ?: Int.MAX_VALUE }
     }
 
-    /** 把 position 处的卷移动 offset 位 (-1 上移, 1 下移), 保持它被选中, 并记住顺序 */
-    fun moveItem(position: Int, offset: Int) {
-        val target = position + offset
-        if (target !in volumes.indices) return
+    /** 把 from 处的卷拖到 to 处, 选中状态跟着走, 并记住顺序 */
+    fun moveItem(from: Int, to: Int) {
+        if (from == to || from !in volumes.indices || to !in volumes.indices) return
         val list = volumes.toMutableList()
-        java.util.Collections.swap(list, position, target)
+        list.add(to, list.removeAt(from))
         volumes = list
         val uuids = list.map { it.uuid }
         prefs.edit().putString(ORDER_KEY, (uuids + savedOrder().filter { it !in uuids }).joinToString(",")).apply()
-        selectedItems.clear()
-        selectedItems.add(target)
-        notifyItemMoved(position, target)
-        notifyItemRangeChanged(minOf(position, target), 2)
+        selectedItems = selectedItems.map {
+            when {
+                it == from -> to
+                from < to && it in (from + 1)..to -> it - 1
+                from > to && it in to until from -> it + 1
+                else -> it
+            }
+        }.toMutableSet()
+        notifyItemMoved(from, to)
+    }
+
+    /** 拖动结束后重新绑定, 让点击监听里的位置更新 */
+    fun rebindAll() {
+        notifyItemRangeChanged(0, itemCount)
     }
 
     override fun onItemClick(position: Int): Boolean {
