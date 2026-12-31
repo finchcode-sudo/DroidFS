@@ -3,9 +3,8 @@ package sushi.hardcore.droidfs.file_viewers
 import android.annotation.SuppressLint
 import android.text.Editable
 import android.text.TextWatcher
-import android.view.GestureDetector
+import android.view.ActionMode
 import android.view.Menu
-import android.view.MotionEvent
 import android.view.MenuItem
 import android.view.ViewGroup
 import android.widget.EditText
@@ -62,20 +61,16 @@ class TextEditor: FileViewerActivity() {
         editor.setSelection(start + match.range.first, start + match.range.last + 1)
     }
 
-    @SuppressLint("ClickableViewAccessibility")
     private fun setupLinkSelection() {
-        val detector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
-            override fun onDoubleTapEvent(e: MotionEvent): Boolean {
-                if (e.actionMasked == MotionEvent.ACTION_UP) {
-                    // 等系统先完成选词, 再扩大选区
-                    editor.post { selectWholeLink() }
-                }
-                return false
+        // 系统选词(含智能选择)是异步完成的, 只能等选择菜单真正弹出后再扩大选区
+        editor.customSelectionActionModeCallback = object : ActionMode.Callback {
+            override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
+                editor.post { selectWholeLink() }
+                return true
             }
-        })
-        editor.setOnTouchListener { _, event ->
-            detector.onTouchEvent(event)
-            false
+            override fun onPrepareActionMode(mode: ActionMode, menu: Menu) = false
+            override fun onActionItemClicked(mode: ActionMode, item: MenuItem) = false
+            override fun onDestroyActionMode(mode: ActionMode) {}
         }
     }
 
