@@ -299,6 +299,9 @@
     <string name="run_in_background">后台运行</string>
     <string name="auto_lock">自动锁定</string>
     <string name="clipboard_volume_closed">复制或剪切文件时所在的卷已经锁定。</string>
+    <string name="dissolve_folder">解散文件夹</string>
+    <string name="dissolve_folder_confirm">把所选文件夹里的内容移到上一级，并删除这些文件夹？</string>
+    <string name="dissolve_failed">解散失败: %s</string>
     <string name="find_duplicates">查找重复文件</string>
     <string name="file_op_find_duplicates_msg">正在查找重复文件</string>
     <string name="find_duplicates_progress_title">正在查重 (%1$d/%2$d):</string>

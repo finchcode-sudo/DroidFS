@@ -299,6 +299,9 @@
     <string name="run_in_background">Run in background</string>
     <string name="auto_lock">Auto-lock</string>
     <string name="clipboard_volume_closed">The volume where the files were copied or cut from is locked.</string>
+    <string name="dissolve_folder">Dissolve folder</string>
+    <string name="dissolve_folder_confirm">Move the contents of the selected folders up one level and delete the folders?</string>
+    <string name="dissolve_failed">Failed to dissolve: %s</string>
     <string name="find_duplicates">Find duplicates</string>
     <string name="file_op_find_duplicates_msg">Looking for duplicate files</string>
     <string name="find_duplicates_progress_title">Comparing (%1$d/%2$d):</string>

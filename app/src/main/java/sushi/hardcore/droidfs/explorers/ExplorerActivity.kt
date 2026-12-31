@@ -240,6 +240,7 @@ class ExplorerActivity : BaseExplorerActivity() {
             menu.findItem(R.id.copy).isVisible = anyItemSelected
             menu.findItem(R.id.cut).isVisible = anyItemSelected
             menu.findItem(R.id.decrypt).isVisible = anyItemSelected && usf_decrypt
+            menu.findItem(R.id.dissolve_folder).isVisible = explorerAdapter.selectedItems.any { explorerElements[it].isDirectory }
             menu.findItem(R.id.find_duplicates).isVisible = explorerAdapter.selectedItems.size > 1 ||
                     explorerAdapter.selectedItems.any { explorerElements[it].isDirectory }
             if (anyItemSelected && usf_share){
@@ -351,6 +352,19 @@ class ExplorerActivity : BaseExplorerActivity() {
                 pickExportDirectory.launch(null)
                 true
             }
+            R.id.dissolve_folder -> {
+                val dirs = explorerAdapter.selectedItems.map { i -> explorerElements[i] }.filter { it.isDirectory }
+                MaterialAlertDialogBuilder(this)
+                    .setTitle(R.string.warning)
+                    .setMessage(R.string.dissolve_folder_confirm)
+                    .setPositiveButton(R.string.ok) { _, _ ->
+                        unselectAll()
+                        dissolveFolders(dirs)
+                    }
+                    .setNegativeButton(R.string.cancel, null)
+                    .show()
+                true
+            }
             R.id.find_duplicates -> {
                 val items = explorerAdapter.selectedItems.map { i -> explorerElements[i] }
                 unselectAll()
@@ -364,6 +378,48 @@ class ExplorerActivity : BaseExplorerActivity() {
                 true
             }
             else -> super.onOptionsItemSelected(item)
+        }
+    }
+
+    /** 把每个文件夹里的内容移到它的上一级, 再删掉空文件夹; 重名的在名字后加 (n) */
+    private fun dissolveFolders(dirs: List<ExplorerElement>) {
+        activityScope.launch {
+            val failedPath = withContext(Dispatchers.IO) {
+                for (dir in dirs) {
+                    val parent = dir.parentPath.ifEmpty { "/" }
+                    val children = encryptedVolume.readDir(dir.fullPath) ?: return@withContext dir.fullPath
+                    for (child in children) {
+                        if (child.isParentFolder || child.name == "." || child.name == "..") continue
+                        val dot = child.name.lastIndexOf('.')
+                        val (base, ext) = if (child.isDirectory || dot <= 0) {
+                            Pair(child.name, "")
+                        } else {
+                            Pair(child.name.substring(0, dot), child.name.substring(dot))
+                        }
+                        var dstName = child.name
+                        var n = 1
+                        while (encryptedVolume.pathExists(PathUtils.pathJoin(parent, dstName))) {
+                            dstName = "$base ($n)$ext"
+                            n++
+                        }
+                        if (!encryptedVolume.rename(child.fullPath, PathUtils.pathJoin(parent, dstName))) {
+                            return@withContext child.fullPath
+                        }
+                    }
+                    if (!encryptedVolume.rmdir(dir.fullPath)) {
+                        return@withContext dir.fullPath
+                    }
+                }
+                null
+            }
+            if (failedPath != null) {
+                MaterialAlertDialogBuilder(this@ExplorerActivity)
+                    .setTitle(R.string.error)
+                    .setMessage(getString(R.string.dissolve_failed, failedPath))
+                    .setPositiveButton(R.string.ok, null)
+                    .show()
+            }
+            refreshCurrentDirectory()
         }
     }
 
