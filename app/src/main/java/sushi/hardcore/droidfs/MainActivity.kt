@@ -269,6 +269,16 @@ class MainActivity : BaseActivity(), VolumeAdapter.Listener {
                 }
                 true
             }
+            R.id.move_up -> {
+                volumeAdapter.moveItem(volumeAdapter.selectedItems.first(), -1)
+                invalidateOptionsMenu()
+                true
+            }
+            R.id.move_down -> {
+                volumeAdapter.moveItem(volumeAdapter.selectedItems.first(), 1)
+                invalidateOptionsMenu()
+                true
+            }
             R.id.select_all -> {
                 volumeAdapter.selectAll()
                 invalidateOptionsMenu()
@@ -386,6 +396,8 @@ class MainActivity : BaseActivity(), VolumeAdapter.Listener {
             }
         }
         menu.findItem(R.id.rename).isVisible = onlyOneAndWriteable && !volumeManager.isOpen(volumeAdapter.volumes[volumeAdapter.selectedItems.first()])
+        menu.findItem(R.id.move_up).isVisible = onlyOneSelected && volumeAdapter.selectedItems.first() > 0
+        menu.findItem(R.id.move_down).isVisible = onlyOneSelected && volumeAdapter.selectedItems.first() < volumeAdapter.volumes.size - 1
         supportActionBar?.setDisplayHomeAsUpEnabled(isSelecting || explorerRouter.pickMode || explorerRouter.dropMode)
         return true
     }

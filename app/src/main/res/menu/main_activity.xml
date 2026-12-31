@@ -32,6 +32,18 @@
         app:iconTint="?attr/menuIconColor"/>
 
     <item
+        android:id="@+id/move_up"
+        app:showAsAction="never"
+        android:visible="false"
+        android:title="@string/move_up"/>
+
+    <item
+        android:id="@+id/move_down"
+        app:showAsAction="never"
+        android:visible="false"
+        android:title="@string/move_down"/>
+
+    <item
         android:id="@+id/delete_password_hash"
         app:showAsAction="never"
         android:visible="false"

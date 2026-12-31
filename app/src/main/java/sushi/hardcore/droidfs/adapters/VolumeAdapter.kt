@@ -9,6 +9,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.isVisible
+import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.RecyclerView
 import sushi.hardcore.droidfs.R
 import sushi.hardcore.droidfs.VolumeData
@@ -25,6 +26,7 @@ class VolumeAdapter(
     private val listener: Listener,
 ) : SelectableAdapter<VolumeData>(listener::onSelectionChanged) {
     private val inflater: LayoutInflater = LayoutInflater.from(context)
+    private val prefs = PreferenceManager.getDefaultSharedPreferences(context)
     lateinit var volumes: List<VolumeData>
 
     init {
@@ -41,6 +43,10 @@ class VolumeAdapter(
         })
     }
 
+    companion object {
+        private const val ORDER_KEY = "volume_order"
+    }
+
     interface Listener {
         fun onSelectionChanged(size: Int)
         fun onVolumeItemClick(volume: VolumeData, position: Int)
@@ -51,12 +57,33 @@ class VolumeAdapter(
         return volumes
     }
 
+    private fun savedOrder(): List<String> =
+        (prefs.getString(ORDER_KEY, "") ?: "").split(",").filter { it.isNotEmpty() }
+
     private fun reloadVolumes() {
-        volumes = if (showReadOnly) {
+        val all = if (showReadOnly) {
             volumeDatabase.getVolumes()
         } else {
             volumeDatabase.getVolumes().filter { v -> v.canWrite(context.filesDir.path) }
         }
+        // 按用户调整过的顺序排, 新增的卷排在最后 (sortedBy 是稳定排序)
+        val index = savedOrder().withIndex().associate { it.value to it.index }
+        volumes = all.sortedBy { index[it.uuid] ?: Int.MAX_VALUE }
+    }
+
+    /** 把 position 处的卷移动 offset 位 (-1 上移, 1 下移), 保持它被选中, 并记住顺序 */
+    fun moveItem(position: Int, offset: Int) {
+        val target = position + offset
+        if (target !in volumes.indices) return
+        val list = volumes.toMutableList()
+        java.util.Collections.swap(list, position, target)
+        volumes = list
+        val uuids = list.map { it.uuid }
+        prefs.edit().putString(ORDER_KEY, (uuids + savedOrder().filter { it !in uuids }).joinToString(",")).apply()
+        selectedItems.clear()
+        selectedItems.add(target)
+        notifyItemMoved(position, target)
+        notifyItemRangeChanged(minOf(position, target), 2)
     }
 
     override fun onItemClick(position: Int): Boolean {
