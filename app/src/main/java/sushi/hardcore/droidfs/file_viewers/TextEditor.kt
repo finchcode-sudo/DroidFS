@@ -3,7 +3,9 @@ package sushi.hardcore.droidfs.file_viewers
 import android.annotation.SuppressLint
 import android.text.Editable
 import android.text.TextWatcher
+import android.view.GestureDetector
 import android.view.Menu
+import android.view.MotionEvent
 import android.view.MenuItem
 import android.view.ViewGroup
 import android.widget.EditText
@@ -43,6 +45,40 @@ class TextEditor: FileViewerActivity() {
             }
         }
     }
+    // 双击默认只选一个"词", 遇到 % & = : 就断开; 双击落在链接上时改为选中整条链接
+    private val linkRegex = Regex("(?i)(?:[a-z][a-z0-9+.-]*://|magnet:\\?|mailto:)\\S+")
+
+    private fun selectWholeLink() {
+        val text = editor.text
+        val sel = editor.selectionStart.coerceAtLeast(0)
+        if (sel >= text.length) return
+        var start = sel
+        while (start > 0 && !text[start - 1].isWhitespace()) start--
+        var end = sel
+        while (end < text.length && !text[end].isWhitespace()) end++
+        val match = linkRegex.findAll(text.substring(start, end)).firstOrNull {
+            sel >= start + it.range.first && sel <= start + it.range.last + 1
+        } ?: return
+        editor.setSelection(start + match.range.first, start + match.range.last + 1)
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun setupLinkSelection() {
+        val detector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDoubleTapEvent(e: MotionEvent): Boolean {
+                if (e.actionMasked == MotionEvent.ACTION_UP) {
+                    // 等系统先完成选词, 再扩大选区
+                    editor.post { selectWholeLink() }
+                }
+                return false
+            }
+        })
+        editor.setOnTouchListener { _, event ->
+            detector.onTouchEvent(event)
+            false
+        }
+    }
+
     private fun loadLayout(fileContent: String){
         if (wordWrap){
             setContentView(R.layout.activity_text_editor_wrap)
@@ -55,6 +91,7 @@ class TextEditor: FileViewerActivity() {
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         editor = findViewById(R.id.text_editor)
         editor.setText(fileContent)
+        setupLinkSelection()
         editor.addTextChangedListener(object: TextWatcher {
             override fun afterTextChanged(s: Editable?) {
             }
