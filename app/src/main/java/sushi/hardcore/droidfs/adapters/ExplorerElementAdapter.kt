@@ -33,6 +33,7 @@ class ExplorerElementAdapter(
         field = value
         notifyDataSetChanged()
     }
+    var pinnedFolders: Set<String> = emptySet()
     var isUsingListLayout = true
     var loadThumbnails = true
     private var iconImage: Image? = null
@@ -154,7 +155,9 @@ class ExplorerElementAdapter(
     class DirectoryViewHolder(itemView: View) : RegularElementViewHolder(itemView) {
         override fun bind(explorerElement: ExplorerElement, position: Int, isSelected: Boolean) {
             super.bind(explorerElement, position, isSelected)
-            icon.setImageResource(R.drawable.icon_folder)
+            // 置顶的文件夹用带图钉角标的图标
+            val pinned = explorerElement.fullPath in (bindingAdapter as ExplorerElementAdapter).pinnedFolders
+            icon.setImageResource(if (pinned) R.drawable.icon_folder_pinned else R.drawable.icon_folder)
         }
     }
 

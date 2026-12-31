@@ -447,6 +447,7 @@ open class BaseExplorerActivity : BaseActivity(), ExplorerElementAdapter.Listene
         }
         loader.isVisible = false
         recycler_view_explorer.isVisible = true
+        explorerAdapter.pinnedFolders = getPinnedFolders()
         explorerAdapter.explorerElements = explorerElements
     }
 
