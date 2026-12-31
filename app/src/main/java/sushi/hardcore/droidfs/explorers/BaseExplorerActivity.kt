@@ -409,7 +409,17 @@ open class BaseExplorerActivity : BaseActivity(), ExplorerElementAdapter.Listene
         }
     }
 
-    private fun displayExplorerElements() {
+    private val pinnedKey by lazy {
+        "pinned_folders_" + (app.volumeManager.listVolumes().firstOrNull { it.first == volumeId }?.second?.uuid ?: volumeId.toString())
+    }
+
+    protected fun getPinnedFolders(): Set<String> = HashSet(sharedPrefs.getStringSet(pinnedKey, null) ?: emptySet())
+
+    protected fun setPinnedFolders(folders: Set<String>) {
+        sharedPrefs.edit().putStringSet(pinnedKey, HashSet(folders)).apply()
+    }
+
+    protected fun displayExplorerElements() {
         if (searchQuery.isNotEmpty() && searchPool == null) {
             // the pool is being built, displayExplorerElements will be called again once it is ready
             if (searchLoadingJob?.isActive != true) {
@@ -418,14 +428,14 @@ open class BaseExplorerActivity : BaseActivity(), ExplorerElementAdapter.Listene
             return
         }
         explorerElements = if (searchQuery.isEmpty()) {
-            ExplorerElement.sortBy(sortOrderValues[currentSortOrderIndex], foldersFirst, allExplorerElements)
+            ExplorerElement.sortBy(sortOrderValues[currentSortOrderIndex], foldersFirst, allExplorerElements, getPinnedFolders())
             allExplorerElements
         } else {
             // names containing the query, those starting with it first (stable: keeps the sort order inside each group)
             val matches = searchPool!!.filter {
                 it.name.contains(searchQuery, ignoreCase = true)
             }.toMutableList()
-            ExplorerElement.sortBy(sortOrderValues[currentSortOrderIndex], foldersFirst, matches)
+            ExplorerElement.sortBy(sortOrderValues[currentSortOrderIndex], foldersFirst, matches, getPinnedFolders())
             val (prefixMatches, otherMatches) = matches.partition {
                 it.name.startsWith(searchQuery, ignoreCase = true)
             }

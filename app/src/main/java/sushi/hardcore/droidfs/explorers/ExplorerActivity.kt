@@ -237,6 +237,14 @@ class ExplorerActivity : BaseExplorerActivity() {
             val anyItemSelected = explorerAdapter.selectedItems.isNotEmpty()
             menu.findItem(R.id.select_all).isVisible = anyItemSelected
             menu.findItem(R.id.delete).isVisible = anyItemSelected
+            val selectedDirs = explorerAdapter.selectedItems.map { explorerElements[it] }.filter { it.isDirectory }
+            menu.findItem(R.id.pin).apply {
+                isVisible = selectedDirs.isNotEmpty()
+                if (isVisible) {
+                    val pinned = getPinnedFolders()
+                    setTitle(if (selectedDirs.all { it.fullPath in pinned }) R.string.unpin_folder else R.string.pin_folder)
+                }
+            }
             menu.findItem(R.id.copy).isVisible = anyItemSelected
             menu.findItem(R.id.cut).isVisible = anyItemSelected
             menu.findItem(R.id.decrypt).isVisible = anyItemSelected && usf_decrypt
@@ -268,6 +276,14 @@ class ExplorerActivity : BaseExplorerActivity() {
             R.id.select_all -> {
                 explorerAdapter.selectAll()
                 invalidateOptionsMenu()
+                true
+            }
+            R.id.pin -> {
+                val paths = explorerAdapter.selectedItems.map { explorerElements[it] }.filter { it.isDirectory }.map { it.fullPath }
+                val pinned = getPinnedFolders().toMutableSet()
+                if (paths.all { it in pinned }) pinned.removeAll(paths.toSet()) else pinned.addAll(paths)
+                setPinnedFolders(pinned)
+                displayExplorerElements()
                 true
             }
             R.id.cut -> {

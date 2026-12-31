@@ -39,49 +39,54 @@ class ExplorerElement(val name: String, val stat: Stat, val parentPath: String) 
                 default()
             }
         }
-        private fun doSort(a: ExplorerElement, b: ExplorerElement, foldersFirst: Boolean, sorter: () -> Int): Int {
+        private fun doSort(a: ExplorerElement, b: ExplorerElement, foldersFirst: Boolean, pinned: Set<String>, sorter: () -> Int): Int {
             return if (b.isParentFolder) {
                 1
             } else if (a.isParentFolder) {
                 -1
             } else {
-                if (foldersFirst) {
+                val pinA = pinned.isNotEmpty() && a.isDirectory && a.fullPath in pinned
+                val pinB = pinned.isNotEmpty() && b.isDirectory && b.fullPath in pinned
+                if (pinA != pinB) {
+                    // 置顶的文件夹始终排在最前, 不受排序方式影响
+                    if (pinA) -1 else 1
+                } else if (foldersFirst) {
                     foldersFirst(a, b, sorter)
                 } else {
                     sorter()
                 }
             }
         }
-        fun sortBy(sortOrder: String, foldersFirst: Boolean, explorerElements: MutableList<ExplorerElement>) {
+        fun sortBy(sortOrder: String, foldersFirst: Boolean, explorerElements: MutableList<ExplorerElement>, pinned: Set<String> = emptySet()) {
             when (sortOrder) {
                 "name" -> {
                     explorerElements.sortWith { a, b ->
-                        doSort(a, b, foldersFirst) { a.collationKey.compareTo(b.collationKey) }
+                        doSort(a, b, foldersFirst, pinned) { a.collationKey.compareTo(b.collationKey) }
                     }
                 }
                 "size" -> {
                     explorerElements.sortWith { a, b ->
-                        doSort(a, b, foldersFirst) { a.stat.size.compareTo(b.stat.size) }
+                        doSort(a, b, foldersFirst, pinned) { a.stat.size.compareTo(b.stat.size) }
                     }
                 }
                 "date" -> {
                     explorerElements.sortWith { a, b ->
-                        doSort(a, b, foldersFirst) { a.stat.mTime.compareTo(b.stat.mTime) }
+                        doSort(a, b, foldersFirst, pinned) { a.stat.mTime.compareTo(b.stat.mTime) }
                     }
                 }
                 "name_desc" -> {
                     explorerElements.sortWith { a, b ->
-                        doSort(a, b, foldersFirst) { b.collationKey.compareTo(a.collationKey) }
+                        doSort(a, b, foldersFirst, pinned) { b.collationKey.compareTo(a.collationKey) }
                     }
                 }
                 "size_desc" -> {
                     explorerElements.sortWith { a, b ->
-                        doSort(a, b, foldersFirst) { b.stat.size.compareTo(a.stat.size) }
+                        doSort(a, b, foldersFirst, pinned) { b.stat.size.compareTo(a.stat.size) }
                     }
                 }
                 "date_desc" -> {
                     explorerElements.sortWith { a, b ->
-                        doSort(a, b, foldersFirst) { b.stat.mTime.compareTo(a.stat.mTime) }
+                        doSort(a, b, foldersFirst, pinned) { b.stat.mTime.compareTo(a.stat.mTime) }
                     }
                 }
             }

@@ -15,6 +15,12 @@
         android:icon="@drawable/icon_delete" />
 
     <item
+        android:id="@+id/pin"
+        app:showAsAction="never"
+        android:visible="false"
+        android:title="@string/pin_folder"/>
+
+    <item
         android:id="@+id/copy"
         app:showAsAction="ifRoom"
         android:visible="false"

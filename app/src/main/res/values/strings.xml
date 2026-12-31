@@ -299,6 +299,8 @@
     <string name="run_in_background">Run in background</string>
     <string name="auto_lock">Auto-lock</string>
     <string name="clipboard_volume_closed">The volume where the files were copied or cut from is locked.</string>
+    <string name="pin_folder">Pin to top</string>
+    <string name="unpin_folder">Unpin</string>
     <string name="dissolve_folder">Dissolve folder</string>
     <string name="dissolve_folder_confirm">Move the contents of the selected folders up one level and delete the folders?</string>
     <string name="dissolve_failed">Failed to dissolve: %s</string>
